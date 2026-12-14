@@ -4925,9 +4925,9 @@ window.addEventListener('DOMContentLoaded', function () {
     seaDeep: mat(0x1293ad, 0.4, 0, { emissive: 0x0a5f73, emissiveIntensity: 0.5, side: THREE.DoubleSide }), trunk: mat(0x8a5a36, 1), palmLeaf: mat(0x2e9e4f, 0.9),
     leaf: mat(0x3da653, 0.95), leaf2: mat(0x2f8f46, 0.95),
     white: mat(0xffffff, 0.55), concrete: mat(0xb9c0c6, 0.85), pylon: mat(0x8f979e, 0.8),
-    cable: mat(0x2e3942, 0.55, 0.3), asphalt: mat(0x463f36, 0.95), rail: mat(0xe8edf0, 0.5, 0.4),
+    cable: mat(0x2e3942, 0.55, 0.3), asphalt: mat(0x33373d, 0.95), rail: mat(0xe8edf0, 0.5, 0.4),
     earth: mat(0xc06a2e, 1), earthDark: mat(0xa35424, 1), earthLight: mat(0xd98a45, 1),
-    forest: mat(0x1f5c33, 1), shoulder: mat(0x3a362f, 1), lampPost: mat(0x4b5563, 0.5, 0.6),
+    forest: mat(0x1f5c33, 1), shoulder: mat(0x26292e, 1), lampPost: mat(0x4b5563, 0.5, 0.6),
     lampHead: mat(0xfff2c4, 0.4, 0, { emissive: 0xffdf8a, emissiveIntensity: 0.7 }), curbBlack: mat(0x1c1f24, 0.85),
     red: mat(0xd93a2b, 0.55), blue: mat(0x2563eb, 0.55), yellow: mat(0xffc914, 0.35, 0.25),
     black: mat(0x1c1f24, 0.7), tire: mat(0x22262c, 0.95), chrome: mat(0xc9d2d9, 0.25, 0.85),
@@ -5291,13 +5291,28 @@ window.addEventListener('DOMContentLoaded', function () {
      so the same asphalt surface climbs the approaches and becomes the
      Barelang deck, then descends and runs past the Welcome hill. */
   function roadRibbon(width, liftOffset, material, uvRepeat) {
-    var segs = 360, pos = [], uvs = [], idx = [];
+    /* Subdivided ACROSS the width, not just along it: with only the two
+       edge vertices, the flat chord between them sags below the sphere
+       (sagitta ~0.14 at ROAD_W vs lift 0.07), so the grass planet poked
+       through the middle of the asphalt — worst on the long bend, where
+       the ribbon faces the camera and read as green. Ten columns keep
+       every vertex on the sphere at R+lift, so the asphalt hugs the
+       surface across its full width around the whole loop. */
+    var segs = 360, cols = 10, pos = [], uvs = [], idx = [];
     for (var i = 0; i <= segs; i++) {
       var a = (i / segs) * TAU, lift = roadLiftAt(a) + liftOffset;
-      var pL = roadPoint(a, lift, -width / 2), pR = roadPoint(a, lift, width / 2);
-      pos.push(pL.x, pL.y, pL.z, pR.x, pR.y, pR.z);
-      uvs.push((i / segs) * uvRepeat, 0, (i / segs) * uvRepeat, 1);
-      if (i < segs) { var p = i * 2; idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2); }
+      for (var c = 0; c <= cols; c++) {
+        var f = c / cols;
+        var p = roadPoint(a, lift, (f - 0.5) * width);
+        pos.push(p.x, p.y, p.z);
+        uvs.push((i / segs) * uvRepeat, f);
+      }
+      if (i < segs) {
+        var row = i * (cols + 1), next = row + cols + 1;
+        for (var k = 0; k < cols; k++) {
+          idx.push(row + k, row + k + 1, next + k, row + k + 1, next + k + 1, next + k);
+        }
+      }
     }
     var geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -5310,15 +5325,16 @@ window.addEventListener('DOMContentLoaded', function () {
   }
   (function buildRoad() {
     var tex = canvasTex(512, 256, function (g, w, h) {
-      g.fillStyle = '#463f36'; g.fillRect(0, 0, w, h);                    // brown-grey asphalt (ref 2)
+      g.fillStyle = '#33373d'; g.fillRect(0, 0, w, h);                    // black-grey asphalt, clearly not grass
       for (var i = 0; i < 2600; i++) {
-        g.fillStyle = ['#3d372f', '#554c41', '#332e27', '#60564a'][i % 4];
+        g.fillStyle = ['#2b2f34', '#41464e', '#23262b', '#4b515a'][i % 4];
         g.fillRect(Math.random() * w, Math.random() * h, 3, 3);
       }
-      g.fillStyle = 'rgba(255,255,255,.92)';
-      g.fillRect(0, 10, w, 9); g.fillRect(0, h - 19, w, 9);               // solid edge lines
-      g.fillRect(0, h / 2 - 6, w * 0.55, 12);                             // centre dashed line
-      g.fillStyle = 'rgba(255,255,255,.45)';
+      g.fillStyle = 'rgba(255,255,255,.95)';
+      g.fillRect(0, 10, w, 10); g.fillRect(0, h - 20, w, 10);             // solid white edge lines
+      g.fillStyle = '#ffd23f';
+      g.fillRect(0, h / 2 - 6, w * 0.55, 12);                             // yellow centre dashed line
+      g.fillStyle = 'rgba(255,255,255,.55)';
       g.fillRect(w * 0.12, h * 0.25 - 4, w * 0.34, 8);                    // lane dashes
       g.fillRect(w * 0.12, h * 0.75 - 4, w * 0.34, 8);
     });
