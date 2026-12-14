@@ -5022,8 +5022,9 @@ window.addEventListener('DOMContentLoaded', function () {
 
 
   /* ----- ONE continuous road loop: the rider's route -----
-     The road is the great circle z=0. It runs past the Welcome to Batam
-     hill (behind the road, -z) and crosses the sea ON the Barelang deck.
+     The road centreline winds sideways around the great circle (roadZ
+     below). It runs past the Welcome to Batam hill (behind the road, -z)
+     and crosses the sea ON the Barelang deck.
      roadLiftAt() is the single source of truth for road surface height:
      the ribbon, deck, cars and rider all follow it, so the route can
      never separate from the landmarks. */
@@ -5036,18 +5037,25 @@ window.addEventListener('DOMContentLoaded', function () {
   function signedAng(a, b) { return ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI; }
   function smooth01(x) { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); }
   /* ----- THE WINDING ROAD: lateral centreline offset roadZ(a) -----
-     The loop is no longer a plain great circle. Control points [angle, z]
-     are joined with quintic smoothstep interpolation (zero slope at every
-     point), giving three clear S-curves (six bends) in the open stretches
-     while the road runs straight where it must: in front of the Welcome
-     sign (a=1.5), across the Barelang deck (3.9..4.9) and back to the
-     sign. Max |z| 1.4, max heading yaw ~31 deg, tightest bend radius
-     ~4.7 units (road half-width 1.8), so the ribbon never folds and the
-     rider can take every bend at full GAS leaning into it. The ribbon,
-     markings, curbs, lamps, ramps, cars and rider all read roadZ(), so
-     the whole road bends as one. */
-  var ROAD_CURVE = [[1.5, 0], [2.3, -1.25], [3.1, 1.25], [3.9, 0], [4.9, 0],
-                    [5.55, 1.35], [6.2, -1.25], [6.95, 1.4], [7.7, 0]];
+     Control points [angle, z] are joined with quintic smoothstep
+     interpolation (zero slope at every point), giving a tight slalom of
+     nine bends in the open stretches while the road runs straight where
+     it must: in front of the Welcome sign (a=1.5) and across the
+     Barelang deck (3.9..4.9). The first bend after the sign swings AWAY
+     from the hill (+z), so the ribbon clears the sign fence by ~0.9;
+     the mosque sits just past a -1.5 apex, heading straight in front of
+     it before the next S. Max |z| 1.5, max heading yaw 43.2 deg,
+     tightest bend radius 2.35 units — well under the old 4.32, still
+     clear of the 1.8 road half-width, so the ribbon never folds and the
+     rider can take every bend at full GAS leaning into it. Measured
+     plan-view clearances of the road edge: mosque letters/fence ~1.2,
+     mosque terrace ~1.0, Welcome fence 0.90, nearest city building
+     0.48, lake sand 0.38. The ribbon, markings, curbs, lamps, ramps,
+     cars and rider all read roadZ(), so the whole road bends as one. */
+  var ROAD_CURVE = [[1.5, 0], [2.06, 1.5], [2.58, -1.5], [3.05, 1.1],
+                    [3.5, -1.25], [3.9, 0], [4.9, 0],
+                    [5.37, 1.5], [5.87, -1.5], [6.37, 1.5], [6.87, -1.5],
+                    [7.35, 1.2], [7.783, 0]];
   function roadZ(a) {
     var aa = ((a % TAU) + TAU) % TAU;
     if (aa < ROAD_CURVE[0][0]) aa += TAU;
@@ -5064,17 +5072,34 @@ window.addEventListener('DOMContentLoaded', function () {
   function roadSlope(a) { return (roadZ(a + 0.002) - roadZ(a - 0.002)) / 0.004; }  // dz/da
   function roadYaw(a) { return Math.atan2(roadSlope(a), R); }                     // heading vs tangent
   function roadCurvature(a) { return (roadYaw(a + 0.01) - roadYaw(a - 0.01)) / (0.02 * R); }
+  /* Lean into the bend: target grows with curvature x speed^2, capped at
+     0.50 rad (28.6 deg) so a full-GAS bend is a proper BMX carve; at
+     cruise the tightest bend still leans ~18 deg. */
+  var LEAN_CAP = 0.50, LEAN_FACTOR = 0.05;
+  /* The ribbon is offset in z, so its perpendicular width narrows as
+     cos(yaw) in a bend. Rider and cars therefore pull their lane offset
+     toward the centreline as yaw grows (a racing line), keeping the
+     handlebar inside the edge and clear of oncoming cars at 43 deg. */
+  function laneFactorAt(a) { return 0.60 + 0.40 * Math.cos(roadYaw(a)); }
+  function riderLaneAt(a) { return RIDER_LANE * laneFactorAt(a); }
+  function carLaneAt(a) { return CAR_LANE * laneFactorAt(a); }
   var CURVE_STATS = (function () {
-    var maxZ = 0, maxYaw = 0, minRad = 1e9;
+    var maxZ = 0, maxYaw = 0, minRad = 1e9, maxK = 0;
     for (var i = 0; i < 1440; i++) {
       var a = (i / 1440) * TAU;
       maxZ = Math.max(maxZ, Math.abs(roadZ(a)));
       maxYaw = Math.max(maxYaw, Math.abs(roadYaw(a)));
       var k = Math.abs(roadCurvature(a));
+      if (k > maxK) maxK = k;
       if (k > 0) minRad = Math.min(minRad, 1 / k);
     }
+    function leanDeg(speed) {
+      var v = speed * R;
+      return +(Math.min(LEAN_CAP, maxK * v * v * LEAN_FACTOR) * 180 / Math.PI).toFixed(1);
+    }
     return { maxAbsZ: +maxZ.toFixed(2), maxYawDeg: +(maxYaw * 180 / Math.PI).toFixed(1),
-             minBendRadius: +minRad.toFixed(2) };
+             minBendRadius: +minRad.toFixed(2),
+             maxLeanCruiseDeg: leanDeg(0.32), maxLeanGasDeg: leanDeg(0.78) };
   })();
   // lateral distance from a unit direction to the (winding) road centreline
   function roadClearance(d) {
@@ -5115,7 +5140,7 @@ window.addEventListener('DOMContentLoaded', function () {
     }
     return worst;
   }
-  var rampAngles = [3.1, 5.55, 0.67];   // at bend apexes, where the heading is straight
+  var rampAngles = [3.5, 5.37, 0.587];   // at bend apexes, where the heading is straight
   // ground height under the rider: road + riding up/over a ramp wedge
   function groundLiftAt(a) {
     var lift = roadLiftAt(a);
@@ -6186,7 +6211,7 @@ window.addEventListener('DOMContentLoaded', function () {
   function desiredCamera() {
     var base, target;
     if (state.cameraMode === 'follow') {
-      var surfY = R + state.groundLift, zOff = roadZ(state.phi) + RIDER_LANE;
+      var surfY = R + state.groundLift, zOff = roadZ(state.phi) + riderLaneAt(state.phi);
       var anchorY = surfY * Math.cos(TILT) - zOff * Math.sin(TILT);
       var anchorZ = surfY * Math.sin(TILT) + zOff * Math.cos(TILT);
       base = new V3(-12.6, anchorY + 5.7, anchorZ + 9.2);
@@ -6243,18 +6268,24 @@ window.addEventListener('DOMContentLoaded', function () {
     if (state.squash > 0) state.squash = Math.max(0, state.squash - dt * 5);
     var sq = 1 - Math.sin(state.squash * Math.PI) * 0.10;
     rider.scale.set(2 - sq > 1.06 ? 1.06 : 1 / sq, sq, 1);
-    // wheels sit exactly on the winding road surface (deck included)
-    tmpV.set(0, R + state.groundLift + 1.467 + state.jumpY,
-             roadZ(state.phi) + RIDER_LANE).applyQuaternion(qTilt);
-    rider.position.copy(tmpV);
     var slope = Math.atan((groundLiftAt(state.phi + 0.02) - groundLiftAt(state.phi - 0.02)) / (0.04 * R));
     slope = Math.max(-0.5, Math.min(0.5, slope));
     // heading yaw follows the bend; lean into it grows with speed^2
     state.yaw = roadYaw(state.phi);
     var v = state.speed * R;
     var leanTarget = state.airborne ? 0
-      : Math.max(-0.38, Math.min(0.38, roadCurvature(state.phi) * v * v * 0.04));
-    state.lean += (leanTarget - state.lean) * Math.min(1, dt * 6 + (dt === 0 ? 1 : 0));
+      : Math.max(-LEAN_CAP, Math.min(LEAN_CAP, roadCurvature(state.phi) * v * v * LEAN_FACTOR));
+    state.lean += (leanTarget - state.lean) * Math.min(1, dt * 7.5 + (dt === 0 ? 1 : 0));
+    /* Lean pivots at the tyre contact patch, not the rider origin:
+       offset the origin by the lean rotation of the ground point
+       (0,-1.467,0) so the wheels stay planted on the winding road
+       surface (deck included) however deep the carve. */
+    var sinLean = Math.sin(state.lean), cosLean = Math.cos(state.lean);
+    tmpV.set(-1.467 * sinLean * Math.sin(state.yaw),
+             R + state.groundLift + 1.467 * cosLean + state.jumpY,
+             roadZ(state.phi) + riderLaneAt(state.phi) + 1.467 * sinLean * Math.cos(state.yaw))
+      .applyQuaternion(qTilt);
+    rider.position.copy(tmpV);
     qYaw.setFromAxisAngle(Y_AXIS, -state.yaw);
     qLean.setFromAxisAngle(X_AXIS, state.lean);
     qFlip.setFromAxisAngle(Z_AXIS, state.flipRotation + slope * (state.airborne ? 0.25 : 1));
@@ -6283,7 +6314,7 @@ window.addEventListener('DOMContentLoaded', function () {
         .normalize().multiplyScalar(-1);
       var side = heading.clone().cross(radial).normalize();
       car.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(heading, radial, side));
-      car.group.position.copy(roadPoint(car.a, roadLiftAt(car.a) + 0.02, CAR_LANE));
+      car.group.position.copy(roadPoint(car.a, roadLiftAt(car.a) + 0.02, carLaneAt(car.a)));
     });
 
     // ferry sailing the inlet alongside the bridge; it sits on the sea
@@ -6400,7 +6431,7 @@ window.addEventListener('DOMContentLoaded', function () {
         airborne: state.airborne, flipping: state.flipping,
         flipRotation: state.flipRotation,
         cameraMode: state.cameraMode,
-        riderLane: RIDER_LANE, carLane: CAR_LANE,
+        riderLane: riderLaneAt(state.phi), carLane: carLaneAt(state.phi),
         pylonOffset: PYLON_OFFSET,
         pylonLegZAtDeck: pylonLegZ(roadLiftAt(BRIDGE_A + PYLON_OFFSET), roadLiftAt(BRIDGE_A + PYLON_OFFSET)),
         pylonClearanceRider: pylonClearance(RIDER_HALF_W, RIDER_LANE, 3.9),
