@@ -119,7 +119,7 @@
 </style>
 </head>
 <body>
-<div id="scene" aria-label="Planet mini Batam dengan pengendara BMX di jalan berbelok melewati Welcome to Batam, Masjid Sultan Mahmud Riayat Syah, dan Jembatan Barelang"><div id="loading">Memuat planet Batam…</div></div>
+<div id="scene" aria-label="Planet mini Batam dengan pengendara BMX di jalan satu belokan panjang melewati Welcome to Batam, Masjid Sultan Mahmud Riayat Syah, dan Jembatan Barelang"><div id="loading">Memuat planet Batam…</div></div>
 <div id="err"></div>
 
 <div class="hud" id="titleHud">
@@ -144,7 +144,7 @@
   <button class="iconBtn" id="btnMosque" type="button">Masjid<small>lompat ke masjid</small></button>
 </div>
 
-<div class="hud" id="hint">Jalan berbelok satu putaran: lewat <b>Welcome to Batam</b>, <b>Masjid Sultan Mahmud Riayat Syah</b> &amp; nyebrang <b>Jembatan Barelang</b> &middot; tahan <b>W / GAS</b> ngebut &middot; <b>S / REM</b> pelan &middot; <b>Spasi</b> lompat di ramp = backflip &middot; seret buat orbit</div>
+<div class="hud" id="hint">Satu belokan panjang sepertiga putaran, sisanya lurus: lewat <b>Welcome to Batam</b>, <b>Masjid Sultan Mahmud Riayat Syah</b> &amp; nyebrang <b>Jembatan Barelang</b> &middot; tahan <b>W / GAS</b> ngebut &middot; <b>S / REM</b> pelan &middot; <b>Spasi</b> lompat di ramp = backflip &middot; seret buat orbit</div>
 
 <div class="hud" id="controls">
   <div class="ctlGroup">
@@ -5036,62 +5036,62 @@ window.addEventListener('DOMContentLoaded', function () {
   }
   function signedAng(a, b) { return ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI; }
   function smooth01(x) { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); }
-  /* ----- THE WINDING ROAD: lateral centreline offset roadZ(a) -----
-     Control points [angle, z] are joined with quintic smoothstep
-     interpolation (zero slope at every point), giving a tight slalom of
-     nine bends in the open stretches while the road runs straight where
-     it must: in front of the Welcome sign (a=1.5) and across the
-     Barelang deck (3.9..4.9). The first bend after the sign swings AWAY
-     from the hill (+z), so the ribbon clears the sign fence by ~0.9;
-     the mosque sits just past a -1.5 apex, heading straight in front of
-     it before the next S. Max |z| 1.5, max heading yaw 43.2 deg,
-     tightest bend radius 2.35 units — well under the old 4.32, still
-     clear of the 1.8 road half-width, so the ribbon never folds and the
-     rider can take every bend at full GAS leaning into it. Measured
-     plan-view clearances of the road edge: mosque letters/fence ~1.2,
-     mosque terrace ~1.0, Welcome fence 0.90, nearest city building
-     0.48, lake sand 0.38. The ribbon, markings, curbs, lamps, ramps,
-     cars and rider all read roadZ(), so the whole road bends as one. */
-  var ROAD_CURVE = [[1.5, 0], [2.06, 1.5], [2.58, -1.5], [3.05, 1.1],
-                    [3.5, -1.25], [3.9, 0], [4.9, 0],
-                    [5.37, 1.5], [5.87, -1.5], [6.37, 1.5], [6.87, -1.5],
-                    [7.35, 1.2], [7.783, 0]];
+  /* ----- ONE LONG BEND: lateral centreline offset roadZ(a) -----
+     Habibi's correction: not a slalom — a single long sweeping bend
+     whose length is one third of the whole loop, the other two thirds
+     running straight past Welcome to Batam, the mosque and across the
+     Barelang deck. The bend occupies the city stretch: it leaves the
+     straight at BEND_START (just past the bridge approach), bulges
+     +BEND_AMP toward the camera past the city cluster, and rejoins
+     the straight at BEND_START+BEND_SPAN (just before the Welcome
+     curbs). The profile is two quintic smoothsteps (out, then back),
+     so slope and curvature are zero where it meets the straights and
+     at the apex — no kink, no ribbon fold (tightest radius ~11.3,
+     far above the 1.8 road half-width). Measured on the centreline:
+     bend length 25.4 of a 76.1 loop = 33.4%, max |z| 2.4, max heading
+     yaw 20.0 deg, lean at full GAS ~26 deg sustained over ~2.6 s.
+     Plan-view clearances of the road edge: Welcome fence 0.90,
+     mosque letters ~1.6, mosque terrace ~1.7, nearest city building
+     ~2.6 (the bend swings away from the city), lake sand ~1.5.
+     The ribbon, markings, curbs, lamps, ramps, cars and rider all
+     read roadZ(), so the whole road bends as one. */
+  var BEND_START = 5.12, BEND_SPAN = 2.06, BEND_AMP = 2.4;
+  var BEND_CENTER = BEND_START + BEND_SPAN / 2;
   function roadZ(a) {
     var aa = ((a % TAU) + TAU) % TAU;
-    if (aa < ROAD_CURVE[0][0]) aa += TAU;
-    for (var i = 0; i < ROAD_CURVE.length; i++) {
-      var p0 = ROAD_CURVE[i];
-      var p1 = i + 1 < ROAD_CURVE.length ? ROAD_CURVE[i + 1]
-               : [ROAD_CURVE[0][0] + TAU, ROAD_CURVE[0][1]];
-      if (aa >= p0[0] && aa <= p1[0]) {
-        return p0[1] + (p1[1] - p0[1]) * smooth01((aa - p0[0]) / (p1[0] - p0[0]));
-      }
-    }
-    return 0;
+    if (aa < BEND_START) aa += TAU;
+    var t = (aa - BEND_START) / BEND_SPAN;
+    if (t <= 0 || t >= 1) return 0;
+    return BEND_AMP * (t < 0.5 ? smooth01(2 * t) : smooth01(2 * (1 - t)));
   }
   function roadSlope(a) { return (roadZ(a + 0.002) - roadZ(a - 0.002)) / 0.004; }  // dz/da
   function roadYaw(a) { return Math.atan2(roadSlope(a), R); }                     // heading vs tangent
   function roadCurvature(a) { return (roadYaw(a + 0.01) - roadYaw(a - 0.01)) / (0.02 * R); }
   /* Lean into the bend: target grows with curvature x speed^2, capped at
-     0.50 rad (28.6 deg) so a full-GAS bend is a proper BMX carve; at
-     cruise the tightest bend still leans ~18 deg. */
-  var LEAN_CAP = 0.50, LEAN_FACTOR = 0.05;
+     0.50 rad (28.6 deg). The long bend's gentler curvature still carves
+     ~26 deg at full GAS, held for seconds instead of a slalom flick. */
+  var LEAN_CAP = 0.50, LEAN_FACTOR = 0.058;
   /* The ribbon is offset in z, so its perpendicular width narrows as
      cos(yaw) in a bend. Rider and cars therefore pull their lane offset
      toward the centreline as yaw grows (a racing line), keeping the
-     handlebar inside the edge and clear of oncoming cars at 43 deg. */
+     handlebar inside the edge and clear of oncoming cars at 20 deg. */
   function laneFactorAt(a) { return 0.60 + 0.40 * Math.cos(roadYaw(a)); }
   function riderLaneAt(a) { return RIDER_LANE * laneFactorAt(a); }
   function carLaneAt(a) { return CAR_LANE * laneFactorAt(a); }
   var CURVE_STATS = (function () {
     var maxZ = 0, maxYaw = 0, minRad = 1e9, maxK = 0;
-    for (var i = 0; i < 1440; i++) {
-      var a = (i / 1440) * TAU;
+    var bendLen = 0, loopLen = 0, steps = 7200;
+    for (var i = 0; i < steps; i++) {
+      var a = (i / steps) * TAU;
       maxZ = Math.max(maxZ, Math.abs(roadZ(a)));
       maxYaw = Math.max(maxYaw, Math.abs(roadYaw(a)));
       var k = Math.abs(roadCurvature(a));
       if (k > maxK) maxK = k;
       if (k > 0) minRad = Math.min(minRad, 1 / k);
+      var ds = Math.sqrt(R * R + roadSlope(a) * roadSlope(a)) * TAU / steps;
+      loopLen += ds;
+      var aa = a < BEND_START ? a + TAU : a;
+      if (aa >= BEND_START && aa <= BEND_START + BEND_SPAN) bendLen += ds;
     }
     function leanDeg(speed) {
       var v = speed * R;
@@ -5099,7 +5099,10 @@ window.addEventListener('DOMContentLoaded', function () {
     }
     return { maxAbsZ: +maxZ.toFixed(2), maxYawDeg: +(maxYaw * 180 / Math.PI).toFixed(1),
              minBendRadius: +minRad.toFixed(2),
-             maxLeanCruiseDeg: leanDeg(0.32), maxLeanGasDeg: leanDeg(0.78) };
+             maxLeanCruiseDeg: leanDeg(0.32), maxLeanGasDeg: leanDeg(0.78),
+             bendStart: BEND_START, bendSpanRad: BEND_SPAN, bendCenter: +BEND_CENTER.toFixed(3),
+             bendLength: +bendLen.toFixed(2), loopLength: +loopLen.toFixed(2),
+             bendLengthRatio: +(bendLen / loopLen).toFixed(4) };
   })();
   // lateral distance from a unit direction to the (winding) road centreline
   function roadClearance(d) {
@@ -5140,7 +5143,7 @@ window.addEventListener('DOMContentLoaded', function () {
     }
     return worst;
   }
-  var rampAngles = [3.5, 5.37, 0.587];   // at bend apexes, where the heading is straight
+  var rampAngles = [3.5, 5.37, 0.587];   // straights + the long bend's entry flank (5.37)
   // ground height under the rider: road + riding up/over a ramp wedge
   function groundLiftAt(a) {
     var lift = roadLiftAt(a);
@@ -5155,6 +5158,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (angDist(a, BRIDGE_A) < 0.42) return 'barelang';
     if (angDist(a, MOSQUE_A) < 0.42) return 'mosque';
     if (angDist(a, WELCOME_A) < 0.58) return 'welcome';
+    if (Math.abs(signedAng(a, BEND_CENTER)) < BEND_SPAN / 2) return 'bend';
     return 'road';
   }
   function roadPoint(a, lift, z) {
@@ -5209,7 +5213,7 @@ window.addEventListener('DOMContentLoaded', function () {
   }
   var bridgeDir = dirAB(BRIDGE_A, 0);
   var welcomeDir = dirAB(WELCOME_A, 0).multiplyScalar(R).add(new V3(0, 0, -4.7)).normalize();
-  var cityDir = dirAB(CITY_A, 0).multiplyScalar(R).add(new V3(0, 0, -5.5)).normalize();
+  var cityDir = dirAB(CITY_A, 0).multiplyScalar(R).add(new V3(0, 0, -4.1)).normalize();
   var mosqueDir = roadPoint(MOSQUE_A, 0, -6.4).normalize();
   var lakeDir = dirAB(3.05, 0).multiplyScalar(R).add(new V3(0, 0, 5.6)).normalize();
   /* The road plane is tilted toward the camera, otherwise the asphalt
@@ -5227,9 +5231,10 @@ window.addEventListener('DOMContentLoaded', function () {
   for (var mp = 0; mp < 26; mp++) {
     var md = new V3(rr(-1, 1), rr(-1, 1), rr(-1, 1));
     if (md.lengthSq() < 0.05) continue; md.normalize();
-    if (roadClearance(md) < 3.2) continue;             // keep the winding road corridor clear
+    if (roadClearance(md) < 3.2) continue;             // keep the road corridor clear
     if (md.dot(bridgeDir) > 0.78) continue;            // sea inlet
     if (md.dot(welcomeDir) > 0.84) continue;           // sign hill
+    if (md.dot(cityDir) > 0.90) continue;              // city cluster
     if (md.dot(mosqueDir) > 0.90) continue;            // mosque plaza
     var mu = new V3(0, 1, 0).cross(md); if (mu.lengthSq() < 0.01) mu.set(1, 0, 0); mu.normalize();
     var mv = md.clone().cross(mu).normalize();
@@ -5328,7 +5333,7 @@ window.addEventListener('DOMContentLoaded', function () {
       g.add(board);
       addTube(g, new V3(0.3, -0.6, 1.75), new V3(0.3, 0.5, 1.75), 0.05, M.trunk);
     });
-    [[0.7, -1], [3.6, 1], [5.15, -1], [6.55, 1]].forEach(function (cfg) {
+    [[0.7, -1], [3.6, -1], [BEND_CENTER, -1]].forEach(function (cfg) {
       var g = roadBasis(planet, cfg[0], -0.28, cfg[1] * 3.0);
       var berm = addSphere(g, 2.2, 0.8, 0.95, M.grassDark, new V3(0, 0, 0));
       berm.receiveShadow = true;
@@ -5341,7 +5346,7 @@ window.addEventListener('DOMContentLoaded', function () {
       var d = new V3(rr(-1, 1), rr(-1, 1), rr(-1, 1));
       if (d.lengthSq() < 0.05 || d.lengthSq() > 1) continue;
       d.normalize();
-      if (roadClearance(d) < minClearance) continue;   // clear of the winding road
+      if (roadClearance(d) < minClearance) continue;   // clear of the road
       if (d.dot(bridgeDir) > 0.74) continue;                    // sea / bridge
       if (d.dot(welcomeDir) > 0.82) continue;                   // welcome sign hill
       if (d.dot(cityDir) > 0.90) continue;                      // city
@@ -5655,7 +5660,7 @@ window.addEventListener('DOMContentLoaded', function () {
       var hgt = sp[2], wid = rr(0.95, 1.3), sink = 0.22;
       var target = dirAB(CITY_A, 0).multiplyScalar(R)
         .addScaledVector(tangentA(CITY_A), sp[0])
-        .add(new V3(0, 0, -5.5 + sp[1]));
+        .add(new V3(0, 0, -4.1 + sp[1]));
       var bg = groundBasis(planet, target);
       var plinth = addBox(bg, wid * 1.22, 0.42, wid * 1.22, M.concrete, new V3(0, -0.10, 0));
       plinth.castShadow = true; plinth.receiveShadow = true;
@@ -5686,7 +5691,7 @@ window.addEventListener('DOMContentLoaded', function () {
      spire, a wide raised plaza with broad entrance steps, green lawn and
      small palms, and the colourful standing letters
      "MASJID SULTAN MAHMUD RIAYAT SYAH" along the front fence facing the
-     road. The road bends in an S right in front of it. The whole complex
+     road. The road runs straight in front of it. The whole complex
      sits on a deep stone terrace slab sunk into the sphere (registered
      in groundingReport), so it never floats. */
   (function mosque() {
@@ -6278,7 +6283,7 @@ window.addEventListener('DOMContentLoaded', function () {
     state.lean += (leanTarget - state.lean) * Math.min(1, dt * 7.5 + (dt === 0 ? 1 : 0));
     /* Lean pivots at the tyre contact patch, not the rider origin:
        offset the origin by the lean rotation of the ground point
-       (0,-1.467,0) so the wheels stay planted on the winding road
+       (0,-1.467,0) so the wheels stay planted on the road
        surface (deck included) however deep the carve. */
     var sinLean = Math.sin(state.lean), cosLean = Math.cos(state.lean);
     tmpV.set(-1.467 * sinLean * Math.sin(state.yaw),
@@ -6357,7 +6362,8 @@ window.addEventListener('DOMContentLoaded', function () {
       segVal.textContent = seg === 'barelang'
         ? 'Di Jembatan Barelang · dek +' + roadLiftAt(state.phi).toFixed(1).replace('.', ',') + ' m'
         : seg === 'mosque' ? 'Masjid Sultan Mahmud Riayat Syah'
-        : seg === 'welcome' ? 'Depan Welcome to Batam' : 'Jalan berbelok Batam';
+        : seg === 'welcome' ? 'Depan Welcome to Batam'
+        : seg === 'bend' ? 'Belokan panjang Batam' : 'Jalan lingkar Batam';
     }
   }
 
